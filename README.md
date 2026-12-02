@@ -1,5 +1,7 @@
 # Sanctions and Privacy Coins
 
+[![tests](https://github.com/davidepellegrino-stack/sanctions-privacy-coins/actions/workflows/tests.yml/badge.svg)](https://github.com/davidepellegrino-stack/sanctions-privacy-coins/actions/workflows/tests.yml)
+
 ![Sanctions and privacy coins: returns did not react, volumes fell about 63% after the EU 6th package](assets/cover.jpg)
 
 **Do major economic sanctions announcements generate abnormal returns or abnormal trading volumes in privacy-focused cryptocurrencies?**
