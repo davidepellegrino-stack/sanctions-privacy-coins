@@ -6,7 +6,6 @@ Robustness checks:
 """
 import pandas as pd
 import numpy as np
-from scipy import stats
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from config import (EVENTS_FILE, DATA_FOLDER, OUTPUT_FOLDER,
@@ -61,33 +60,7 @@ def get_AR_and_sigma(asset_label, event_date, window):
     AR = evt_asset[common_e].values - (alpha + beta * evt_bench[common_e].values)
     return AR, sigma
 
-def bmp_test(CARs_std):
-    n = len(CARs_std)
-    if n < 2: return np.nan, np.nan
-    t = np.mean(CARs_std) / (np.std(CARs_std, ddof=1) / np.sqrt(n))
-    p = 2 * (1 - stats.t.cdf(abs(t), df=n-1))
-    return round(t, 4), round(p, 4)
-
-def corrado_test(ARs_list):
-    ranks = []
-    for AR in ARs_list:
-        if AR is None or len(AR) == 0: continue
-        r = stats.rankdata(AR)
-        ranks.append(r - (len(r)+1)/2)
-    if len(ranks) < 2: return np.nan, np.nan
-    ev = np.array([r[-1] for r in ranks])
-    sk = np.sqrt(np.mean([np.var(r, ddof=1) for r in ranks]))
-    if sk == 0: return np.nan, np.nan
-    z = (np.mean(ev) / sk) / np.sqrt(len(ev))
-    p = 2 * (1 - stats.norm.cdf(abs(z)))
-    return round(z, 4), round(p, 4)
-
-def stars(p):
-    if pd.isna(p): return ""
-    if p < 0.01: return "***"
-    if p < 0.05: return "**"
-    if p < 0.10: return "*"
-    return ""
+from stats_tests import bmp_test, corrado_test, stars
 
 def run_tests(asset_list, events, label=""):
     rows = []

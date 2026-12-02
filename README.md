@@ -44,9 +44,11 @@ Privacy coins (Monero, Zcash, Dash) offer protocol-level transaction anonymity. 
 │   ├── descriptive_stats.py    # Table 5.1: full-sample statistics
 │   ├── descriptive_stats_split.py  # Table 5.2: pre/post delisting
 │   ├── event_study.py          # Market model + CAR computation
+│   ├── stats_tests.py          # BMP, Corrado and significance stars (shared)
 │   ├── bmp_corrado_tests.py    # BMP and Corrado significance tests
 │   ├── did_regression.py       # DiD on volumes (event-level + pooled)
 │   └── robustness.py           # Placebo, sample split, severity checks
+├── tests/                      # Known-input tests for stats_tests.py
 ├── outputs/                    # Generated tables (CSV)
 ├── requirements.txt
 └── README.md
@@ -73,6 +75,9 @@ python src/did_regression.py
 
 # 5. Robustness checks
 python src/robustness.py
+
+# 6. Unit tests for the test statistics (no data needed)
+pip install pytest && pytest -q
 ```
 
 **Note:** The events dataset ships in `data/` (documented in [data/README.md](data/README.md)); price CSVs are downloaded by `src/fetch_data.py`. The events Excel file uses columns: `Date`, `Event ID`, `Direction`, `Severity (1-3)`, `Country`, `Relief Dummy`, `Keep in Sample?`.
