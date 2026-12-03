@@ -16,6 +16,14 @@ TREATMENT = ['XMR', 'ZEC', 'DASH']
 CONTROL   = ['BTC', 'ETH']
 BENCHMARK = 'bitcoin'
 
+# Yahoo Finance tickers and sample period used in the thesis.
+TICKERS = {'monero': 'XMR-USD', 'zcash': 'ZEC-USD', 'dash': 'DASH-USD',
+           'bitcoin': 'BTC-USD', 'ethereum': 'ETH-USD'}
+# First daily return in the sample, per asset.
+SAMPLE_START = {'monero': '2017-11-10', 'zcash': '2017-11-10', 'dash': '2017-11-10',
+                'bitcoin': '2014-09-18', 'ethereum': '2017-11-10'}
+SAMPLE_END = '2026-03-31'
+
 ESTIMATION_WINDOW = (-200, -20)
 EVENT_WINDOWS     = [(-1, 1), (-5, 5), (-5, 30)]
 MIN_EST_OBS       = 60

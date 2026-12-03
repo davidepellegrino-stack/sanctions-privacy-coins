@@ -34,6 +34,10 @@ Privacy coins (Monero, Zcash, Dash) offer protocol-level transaction anonymity. 
 2. **Privacy coin volumes fall after major sanctions.** DiD: EU 6th package β = -1.00 (p < 0.001); NK UNSC failure β = -1.03 (p < 0.001).
 3. **Substitution hypothesis.** Evasion demand flows to stablecoins (~84% of illicit crypto by 2025), not privacy coins.
 
+## Reproduction Status
+
+Checked on 3 December 2026 with freshly downloaded Yahoo Finance data. The DiD coefficients above are reproduced (-1.00 and -1.03), but `did_regression.py` does not yet return valid clustered standard errors for them (rank-deficient design matrix). The XMR [-5,+30] estimate is not reproduced either: the scripts give a mean CAR of -2.14% (BMP t = -0.95, p = 0.35, N = 25). Both gaps are open items.
+
 ## Repository Structure
 
 ```
@@ -42,7 +46,7 @@ Privacy coins (Monero, Zcash, Dash) offer protocol-level transaction anonymity. 
 │   └── sanctions_events.csv    # same table as CSV
 ├── src/
 │   ├── config.py               # All parameters and paths
-│   ├── fetch_data.py           # Download from CoinGecko API
+│   ├── fetch_data.py           # Download from Yahoo Finance (yfinance)
 │   ├── descriptive_stats.py    # Table 5.1: full-sample statistics
 │   ├── descriptive_stats_split.py  # Table 5.2: pre/post delisting
 │   ├── event_study.py          # Market model + CAR computation
@@ -50,7 +54,7 @@ Privacy coins (Monero, Zcash, Dash) offer protocol-level transaction anonymity. 
 │   ├── bmp_corrado_tests.py    # BMP and Corrado significance tests
 │   ├── did_regression.py       # DiD on volumes (event-level + pooled)
 │   └── robustness.py           # Placebo, sample split, severity checks
-├── tests/                      # Known-input tests for stats_tests.py
+├── tests/                      # Tests for the test statistics and the data loader
 ├── outputs/                    # Generated tables (CSV)
 ├── requirements.txt
 └── README.md
@@ -78,14 +82,14 @@ python src/did_regression.py
 # 5. Robustness checks
 python src/robustness.py
 
-# 6. Unit tests for the test statistics (no data needed)
+# 6. Unit tests (no data or network needed)
 pip install pytest && pytest -q
 ```
 
 **Note:** The events dataset ships in `data/` (documented in [data/README.md](data/README.md)); price CSVs are downloaded by `src/fetch_data.py`. The events Excel file uses columns: `Date`, `Event ID`, `Direction`, `Severity (1-3)`, `Country`, `Relief Dummy`, `Keep in Sample?`.
 
 ## Data Sources
-- **Prices and volumes:** CoinGecko API (free)
+- **Prices and volumes:** Yahoo Finance daily data via `yfinance`, as in the final thesis. Sample to 31 March 2026; returns start on 18 September 2014 for BTC and 10 November 2017 for XMR, ZEC, DASH and ETH.
 - **Sanctions events:** Hand-collected from OFAC SDN List, EU Official Journal, UN Security Council resolutions
 
 ## Citation
