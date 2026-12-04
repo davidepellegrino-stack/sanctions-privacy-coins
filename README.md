@@ -57,7 +57,7 @@ The XMR [-5,+30] estimate is not reproduced: the scripts give a mean CAR of -2.1
 │   ├── did_model.py            # DiD sample construction and estimation
 │   ├── did_regression.py       # DiD on volumes (event-level + pooled)
 │   └── robustness.py           # Placebo, sample split, severity checks
-├── tests/                      # Tests for the test statistics, data loader and DiD model
+├── tests/                      # Tests for the test statistics, data loader and DiD pipeline
 ├── outputs/                    # Generated tables (CSV)
 ├── requirements.txt
 └── README.md

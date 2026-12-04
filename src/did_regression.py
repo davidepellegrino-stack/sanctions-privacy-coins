@@ -11,70 +11,87 @@ from config import (EVENTS_FILE, DATA_FOLDER, OUTPUT_FOLDER,
 from did_model import event_panel, is_identified, fit_event, fit_pooled
 from stats_tests import stars
 
-# ── LOAD PANEL ────────────────────────────────────────────────────────────
-print("Loading price data...")
-dfs = []
-for asset, label in zip(ASSETS, LABELS):
-    df = pd.read_csv(os.path.join(DATA_FOLDER, f"{asset}.csv"), parse_dates=['date'])
-    df['asset'] = label
-    df['privacy'] = 1 if label in ['XMR', 'ZEC', 'DASH'] else 0
-    dfs.append(df)
-panel = pd.concat(dfs, ignore_index=True).sort_values(['asset', 'date']).reset_index(drop=True)
-print(f"Panel loaded: {len(panel)} asset-day observations\n")
+PRIVACY_LABELS = ['XMR', 'ZEC', 'DASH']
 
-# ── LOAD EVENTS ───────────────────────────────────────────────────────────
-events_df = pd.read_excel(EVENTS_FILE, sheet_name="Events Table")
-keep_mask = events_df['Keep in\nSample?'].astype(str).str.contains('KEEP', na=False)
-exclude_mask = events_df['Keep in\nSample?'].astype(str).str.contains('EXCLUDE', na=False)
-caution_mask = events_df['Keep in\nSample?'].astype(str).str.contains('CAUTION', na=False)
-keep_mask = keep_mask & ~exclude_mask & ~caution_mask
-events_df = events_df[keep_mask].copy()
-events_df['Date'] = pd.to_datetime(events_df['Date'])
-esc_events = events_df[events_df['Direction'] == 'Escalation']['Date'].tolist()
-print(f"Escalation events: {len(esc_events)}\n")
+def load_panel(data_folder):
+    """Stack the per-asset price files into one asset-day panel."""
+    dfs = []
+    for asset, label in zip(ASSETS, LABELS):
+        df = pd.read_csv(os.path.join(data_folder, f"{asset}.csv"), parse_dates=['date'])
+        df['asset'] = label
+        df['privacy'] = 1 if label in PRIVACY_LABELS else 0
+        dfs.append(df)
+    panel = pd.concat(dfs, ignore_index=True)
+    return panel.sort_values(['asset', 'date']).reset_index(drop=True)
 
-# ── EVENT-LEVEL DiD ──────────────────────────────────────────────────────
-print("Running DiD regressions for each event...")
-print("=" * 70)
-all_results = []
-identified = []
-skipped = []
 
-for event_date in esc_events:
-    sub = event_panel(panel, event_date, DID_WINDOW_DAYS)
-    if len(sub) < 100 or not is_identified(sub):
-        skipped.append(str(event_date.date()))
-        continue
-    identified.append(sub)
-    r = fit_event(sub)
-    all_results.append({
-        'event_date': event_date.date(),
-        'n_obs': r['n_obs'],
-        'beta_did': round(r['beta_did'], 4),
-        'se_did':   round(r['se_did'], 4),
-        't_stat':   round(r['t_stat'], 4),
-        'p_value':  round(r['p_value'], 6),
-        'p_value_t': round(r['p_value_t'], 4),
-        'sig': stars(r['p_value'])
-    })
+def load_escalations(events_file):
+    """Dates of the escalation events kept in the sample."""
+    events = pd.read_excel(events_file, sheet_name="Events Table")
+    keep = events['Keep in\nSample?'].astype(str)
+    mask = (keep.str.contains('KEEP') & ~keep.str.contains('EXCLUDE')
+            & ~keep.str.contains('CAUTION'))
+    events = events[mask & (events['Direction'] == 'Escalation')]
+    return pd.to_datetime(events['Date']).tolist()
 
-res_df = pd.DataFrame(all_results)
-print(f"\nCompleted {len(res_df)} event-level DiD regressions")
-print(f"Skipped (no pre- and post-event data for both groups): {', '.join(skipped) or 'none'}\n")
-print(res_df[['event_date','beta_did','se_did','t_stat','p_value','p_value_t','sig']].to_string(index=False))
 
-# ── POOLED DiD ────────────────────────────────────────────────────────────
-print("\n" + "=" * 70)
-print("POOLED DiD — All identified escalation events combined")
-print("=" * 70)
+def run_did(panel, event_dates, window_days=DID_WINDOW_DAYS):
+    """Event-level table, pooled estimate and the dates that cannot be estimated."""
+    rows, identified, skipped = [], [], []
+    for event_date in event_dates:
+        sub = event_panel(panel, event_date, window_days)
+        if len(sub) < 100 or not is_identified(sub):
+            skipped.append(str(event_date.date()))
+            continue
+        identified.append(sub)
+        r = fit_event(sub)
+        rows.append({
+            'event_date': event_date.date(),
+            'n_obs': r['n_obs'],
+            'beta_did': round(r['beta_did'], 4),
+            'se_did':   round(r['se_did'], 4),
+            't_stat':   round(r['t_stat'], 4),
+            'p_value':  round(r['p_value'], 6),
+            'p_value_t': round(r['p_value_t'], 4),
+            'sig': stars(r['p_value'])
+        })
+    pooled = fit_pooled(identified) if identified else None
+    return pd.DataFrame(rows), pooled, skipped
 
-pooled = fit_pooled(identified)
-print(f"Pooled panel: {pooled['n_obs']:,} observations, {len(identified)} events")
-print(f"\nPooled beta:    {pooled['beta_did']:.4f}")
-print(f"SE:             {pooled['se_did']:.4f}")
-print(f"t-stat:         {pooled['t_stat']:.4f}")
-print(f"p-value:        {pooled['p_value']:.4f} (normal), {pooled['p_value_t']:.4f} (t, clusters - 1 df)")
-print(f"R-squared:      {pooled['r_squared']:.4f}")
 
-res_df.to_csv(os.path.join(OUTPUT_FOLDER, "did_results.csv"), index=False)
-print(f"\nSaved to: {OUTPUT_FOLDER}/did_results.csv")
+def main(data_folder=DATA_FOLDER, events_file=EVENTS_FILE, output_folder=OUTPUT_FOLDER):
+    print("Loading price data...")
+    panel = load_panel(data_folder)
+    print(f"Panel loaded: {len(panel)} asset-day observations\n")
+    esc_events = load_escalations(events_file)
+    print(f"Escalation events: {len(esc_events)}\n")
+
+    print("Running DiD regressions for each event...")
+    print("=" * 70)
+    res_df, pooled, skipped = run_did(panel, esc_events)
+    print(f"\nCompleted {len(res_df)} event-level DiD regressions")
+    print(f"Skipped (no pre- and post-event data for both groups): {', '.join(skipped) or 'none'}\n")
+    if pooled is None:
+        print("No event can be estimated.")
+        return res_df, pooled
+    print(res_df[['event_date','beta_did','se_did','t_stat','p_value','p_value_t','sig']].to_string(index=False))
+
+    print("\n" + "=" * 70)
+    print("POOLED DiD — All identified escalation events combined")
+    print("=" * 70)
+    print(f"Pooled panel: {pooled['n_obs']:,} observations, {len(res_df)} events")
+    print(f"\nPooled beta:    {pooled['beta_did']:.4f}")
+    print(f"SE:             {pooled['se_did']:.4f}")
+    print(f"t-stat:         {pooled['t_stat']:.4f}")
+    print(f"p-value:        {pooled['p_value']:.4f} (normal), {pooled['p_value_t']:.4f} (t, clusters - 1 df)")
+    print(f"R-squared:      {pooled['r_squared']:.4f}")
+
+    os.makedirs(output_folder, exist_ok=True)
+    path = os.path.join(output_folder, "did_results.csv")
+    res_df.to_csv(path, index=False)
+    print(f"\nSaved to: {path}")
+    return res_df, pooled
+
+
+if __name__ == "__main__":
+    main()
