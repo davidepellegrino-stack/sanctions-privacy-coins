@@ -1,0 +1,59 @@
+"""
+Difference-in-differences on log volume: sample construction and estimation.
+Standard errors are clustered by asset.
+"""
+import numpy as np
+import pandas as pd
+import statsmodels.formula.api as smf
+from scipy import stats
+
+# Terms already spanned by the fixed effects are left out: `privacy` by the asset
+# effects, `post` by the date effects. Keeping them makes the design matrix
+# rank-deficient and the clustered standard errors meaningless.
+EVENT_FORMULA = 'log_volume ~ did + C(asset) + C(date)'
+# Event effects do not span `post`, so the pooled model keeps it.
+POOLED_FORMULA = 'log_volume ~ did + post + C(asset) + C(event_id)'
+
+
+def event_panel(panel, event_date, window_days):
+    """Asset-day observations within +/- window_days of one event."""
+    start = event_date - pd.Timedelta(days=window_days)
+    end = event_date + pd.Timedelta(days=window_days)
+    sub = panel[(panel['date'] >= start) & (panel['date'] <= end)].copy()
+    sub['post'] = (sub['date'] > event_date).astype(int)
+    sub['did'] = sub['privacy'] * sub['post']
+    sub['log_volume'] = np.log(sub['volume'].clip(lower=1))
+    sub['event_id'] = event_date.strftime('%Y-%m-%d')
+    return sub
+
+
+def is_identified(sub):
+    """True if both treated and control assets are observed before and after."""
+    periods = sub.groupby('privacy')['post'].nunique()
+    return len(periods) == 2 and bool((periods == 2).all())
+
+
+def _fit(formula, data):
+    model = smf.ols(formula, data=data).fit(
+        cov_type='cluster', cov_kwds={'groups': data['asset']})
+    t = float(model.tvalues['did'])
+    n_clusters = data['asset'].nunique()
+    return {
+        'n_obs': len(data),
+        'n_clusters': n_clusters,
+        'beta_did': float(model.params['did']),
+        'se_did': float(model.bse['did']),
+        't_stat': t,
+        'p_value': float(model.pvalues['did']),
+        # Small-sample reference distribution: t with (clusters - 1) df.
+        'p_value_t': float(2 * stats.t.sf(abs(t), n_clusters - 1)),
+        'r_squared': float(model.rsquared),
+    }
+
+
+def fit_event(sub):
+    return _fit(EVENT_FORMULA, sub)
+
+
+def fit_pooled(subs):
+    return _fit(POOLED_FORMULA, pd.concat(subs, ignore_index=True))

@@ -4,12 +4,12 @@ log(Volume_i,t) = alpha + beta(Privacy_i x Post_t) + asset FE + date FE + eps
 Standard errors clustered at the asset level.
 """
 import pandas as pd
-import numpy as np
-import statsmodels.formula.api as smf
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from config import (EVENTS_FILE, DATA_FOLDER, OUTPUT_FOLDER,
                     ASSETS, LABELS, DID_WINDOW_DAYS)
+from did_model import event_panel, is_identified, fit_event, fit_pooled
+from stats_tests import stars
 
 # ── LOAD PANEL ────────────────────────────────────────────────────────────
 print("Loading price data...")
@@ -37,71 +37,44 @@ print(f"Escalation events: {len(esc_events)}\n")
 print("Running DiD regressions for each event...")
 print("=" * 70)
 all_results = []
+identified = []
+skipped = []
 
 for event_date in esc_events:
-    start = event_date - pd.Timedelta(days=DID_WINDOW_DAYS)
-    end   = event_date + pd.Timedelta(days=DID_WINDOW_DAYS)
-    sub = panel[(panel['date'] >= start) & (panel['date'] <= end)].copy()
-    if len(sub) < 100: continue
-
-    sub['post'] = (sub['date'] > event_date).astype(int)
-    sub['did']  = sub['privacy'] * sub['post']
-    sub['log_volume'] = np.log(sub['volume'].clip(lower=1))
-
-    try:
-        model = smf.ols(
-            'log_volume ~ did + privacy + post + C(asset) + C(date)', data=sub
-        ).fit(cov_type='cluster', cov_kwds={'groups': sub['asset']})
-
-        all_results.append({
-            'event_date': event_date.date(),
-            'n_obs': len(sub),
-            'beta_did': round(model.params['did'], 4),
-            'se_did':   round(model.bse['did'], 4),
-            't_stat':   round(model.tvalues['did'], 4),
-            'p_value':  round(model.pvalues['did'], 4),
-            'sig': '***' if model.pvalues['did'] < 0.01 else
-                   '**'  if model.pvalues['did'] < 0.05 else
-                   '*'   if model.pvalues['did'] < 0.10 else ''
-        })
-    except Exception:
+    sub = event_panel(panel, event_date, DID_WINDOW_DAYS)
+    if len(sub) < 100 or not is_identified(sub):
+        skipped.append(str(event_date.date()))
         continue
+    identified.append(sub)
+    r = fit_event(sub)
+    all_results.append({
+        'event_date': event_date.date(),
+        'n_obs': r['n_obs'],
+        'beta_did': round(r['beta_did'], 4),
+        'se_did':   round(r['se_did'], 4),
+        't_stat':   round(r['t_stat'], 4),
+        'p_value':  round(r['p_value'], 6),
+        'p_value_t': round(r['p_value_t'], 4),
+        'sig': stars(r['p_value'])
+    })
 
 res_df = pd.DataFrame(all_results)
-print(f"\nCompleted {len(res_df)} event-level DiD regressions\n")
-print(res_df[['event_date','beta_did','se_did','t_stat','p_value','sig']].to_string(index=False))
+print(f"\nCompleted {len(res_df)} event-level DiD regressions")
+print(f"Skipped (no pre- and post-event data for both groups): {', '.join(skipped) or 'none'}\n")
+print(res_df[['event_date','beta_did','se_did','t_stat','p_value','p_value_t','sig']].to_string(index=False))
 
 # ── POOLED DiD ────────────────────────────────────────────────────────────
 print("\n" + "=" * 70)
-print("POOLED DiD — All escalation events combined")
+print("POOLED DiD — All identified escalation events combined")
 print("=" * 70)
 
-pooled_dfs = []
-for event_date in esc_events:
-    start = event_date - pd.Timedelta(days=DID_WINDOW_DAYS)
-    end   = event_date + pd.Timedelta(days=DID_WINDOW_DAYS)
-    sub = panel[(panel['date'] >= start) & (panel['date'] <= end)].copy()
-    if len(sub) < 100: continue
-    sub['post'] = (sub['date'] > event_date).astype(int)
-    sub['did']  = sub['privacy'] * sub['post']
-    sub['log_volume'] = np.log(sub['volume'].clip(lower=1))
-    sub['event_id'] = event_date.strftime('%Y-%m-%d')
-    pooled_dfs.append(sub)
-
-pooled = pd.concat(pooled_dfs, ignore_index=True)
-print(f"Pooled panel: {len(pooled):,} observations")
-
-try:
-    pooled_model = smf.ols(
-        'log_volume ~ did + privacy + post + C(asset) + C(event_id)', data=pooled
-    ).fit(cov_type='cluster', cov_kwds={'groups': pooled['asset']})
-    print(f"\nPooled beta:    {pooled_model.params['did']:.4f}")
-    print(f"SE:             {pooled_model.bse['did']:.4f}")
-    print(f"t-stat:         {pooled_model.tvalues['did']:.4f}")
-    print(f"p-value:        {pooled_model.pvalues['did']:.4f}")
-    print(f"R-squared:      {pooled_model.rsquared:.4f}")
-except Exception as e:
-    print(f"Pooled model error: {e}")
+pooled = fit_pooled(identified)
+print(f"Pooled panel: {pooled['n_obs']:,} observations, {len(identified)} events")
+print(f"\nPooled beta:    {pooled['beta_did']:.4f}")
+print(f"SE:             {pooled['se_did']:.4f}")
+print(f"t-stat:         {pooled['t_stat']:.4f}")
+print(f"p-value:        {pooled['p_value']:.4f} (normal), {pooled['p_value_t']:.4f} (t, clusters - 1 df)")
+print(f"R-squared:      {pooled['r_squared']:.4f}")
 
 res_df.to_csv(os.path.join(OUTPUT_FOLDER, "did_results.csv"), index=False)
 print(f"\nSaved to: {OUTPUT_FOLDER}/did_results.csv")

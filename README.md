@@ -20,8 +20,8 @@ Privacy coins (Monero, Zcash, Dash) offer protocol-level transaction anonymity. 
 
 ### Difference-in-Differences on Volumes
 - `log(Volume_i,t) = α + β(Privacy × Post) + asset FE + date FE + ε`
-- Window: ±180 calendar days per event
-- Standard errors clustered at the asset level
+- Window: ±180 calendar days per event; events without pre- and post-event data for both groups are skipped
+- Standard errors clustered at the asset level (5 clusters, so p-values are also reported against t(4))
 
 ### Robustness
 - Ethereum placebo test
@@ -31,12 +31,14 @@ Privacy coins (Monero, Zcash, Dash) offer protocol-level transaction anonymity. 
 ## Key Findings
 
 1. **No significant abnormal returns.** Largest estimate: XMR at -4.01% over [-5,+30], BMP t = -1.55, p = 0.134.
-2. **Privacy coin volumes fall after major sanctions.** DiD: EU 6th package β = -1.00 (p < 0.001); NK UNSC failure β = -1.03 (p < 0.001).
+2. **Privacy coin volumes fall after major sanctions.** DiD: EU 6th package β = -1.00 (SE 0.23); NK UNSC failure β = -1.03 (SE 0.25). Both have p < 0.001 with a normal reference and p ≈ 0.01 with t(4).
 3. **Substitution hypothesis.** Evasion demand flows to stablecoins (~84% of illicit crypto by 2025), not privacy coins.
 
 ## Reproduction Status
 
-Checked on 3 December 2026 with freshly downloaded Yahoo Finance data. The DiD coefficients above are reproduced (-1.00 and -1.03), but `did_regression.py` does not yet return valid clustered standard errors for them (rank-deficient design matrix). The XMR [-5,+30] estimate is not reproduced either: the scripts give a mean CAR of -2.14% (BMP t = -0.95, p = 0.35, N = 25). Both gaps are open items.
+Checked on 4 December 2026 with freshly downloaded Yahoo Finance data. The two DiD coefficients above are reproduced with finite clustered standard errors: the earlier specification also included the `privacy` and `post` main effects, which the asset and date fixed effects already absorb. 25 of the 32 escalation events can be estimated; the other 7 (2014 to September 2017) lack pre- and post-event data for both groups. With only 5 clusters, clustered inference is fragile, so read the p-values with caution.
+
+The XMR [-5,+30] estimate is not reproduced: the scripts give a mean CAR of -2.14% (BMP t = -0.95, p = 0.35, N = 25). This is an open item.
 
 ## Repository Structure
 
@@ -52,9 +54,10 @@ Checked on 3 December 2026 with freshly downloaded Yahoo Finance data. The DiD c
 │   ├── event_study.py          # Market model + CAR computation
 │   ├── stats_tests.py          # BMP, Corrado and significance stars (shared)
 │   ├── bmp_corrado_tests.py    # BMP and Corrado significance tests
+│   ├── did_model.py            # DiD sample construction and estimation
 │   ├── did_regression.py       # DiD on volumes (event-level + pooled)
 │   └── robustness.py           # Placebo, sample split, severity checks
-├── tests/                      # Tests for the test statistics and the data loader
+├── tests/                      # Tests for the test statistics, data loader and DiD model
 ├── outputs/                    # Generated tables (CSV)
 ├── requirements.txt
 └── README.md
@@ -83,7 +86,7 @@ python src/did_regression.py
 python src/robustness.py
 
 # 6. Unit tests (no data or network needed)
-pip install pytest && pytest -q
+pip install -r requirements.txt pytest && pytest -q
 ```
 
 **Note:** The events dataset ships in `data/` (documented in [data/README.md](data/README.md)); price CSVs are downloaded by `src/fetch_data.py`. The events Excel file uses columns: `Date`, `Event ID`, `Direction`, `Severity (1-3)`, `Country`, `Relief Dummy`, `Keep in Sample?`.
