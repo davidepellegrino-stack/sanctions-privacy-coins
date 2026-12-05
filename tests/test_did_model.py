@@ -57,3 +57,9 @@ def test_pooled_fit_recovers_effect():
     r = fit_pooled([event_panel(panel, EVENT, 60)])
     assert r["beta_did"] == pytest.approx(EFFECT, abs=0.1)
     assert np.isfinite(r["se_did"]) and r["se_did"] > 0
+
+
+def test_fits_report_wild_cluster_bootstrap_p_values():
+    r = fit_event(event_panel(make_panel(), EVENT, 60))
+    assert 0 <= r["p_value_wild"] < 0.1
+    assert r["p_value_wild_rademacher"] >= 2 / 32

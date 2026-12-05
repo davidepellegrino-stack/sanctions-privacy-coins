@@ -1,11 +1,14 @@
 """
 Difference-in-differences on log volume: sample construction and estimation.
-Standard errors are clustered by asset.
+Standard errors are clustered by asset; with only 5 clusters, wild cluster
+bootstrap p-values are computed as well.
 """
 import numpy as np
 import pandas as pd
 import statsmodels.formula.api as smf
 from scipy import stats
+
+from wild_bootstrap import wild_cluster_pvalue
 
 # Terms already spanned by the fixed effects are left out: `privacy` by the asset
 # effects, `post` by the date effects. Keeping them makes the design matrix
@@ -38,6 +41,11 @@ def _fit(formula, data):
         cov_type='cluster', cov_kwds={'groups': data['asset']})
     t = float(model.tvalues['did'])
     n_clusters = data['asset'].nunique()
+    # Wild cluster bootstrap on the same design matrix statsmodels used.
+    column = model.model.exog_names.index('did')
+    wild = {w: wild_cluster_pvalue(model.model.endog, model.model.exog, column,
+                                   data['asset'].to_numpy(), weights=w)[1]
+            for w in ('webb', 'rademacher')}
     return {
         'n_obs': len(data),
         'n_clusters': n_clusters,
@@ -47,6 +55,8 @@ def _fit(formula, data):
         'p_value': float(model.pvalues['did']),
         # Small-sample reference distribution: t with (clusters - 1) df.
         'p_value_t': float(2 * stats.t.sf(abs(t), n_clusters - 1)),
+        'p_value_wild': wild['webb'],
+        'p_value_wild_rademacher': wild['rademacher'],
         'r_squared': float(model.rsquared),
     }
 

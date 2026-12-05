@@ -53,6 +53,8 @@ def run_did(panel, event_dates, window_days=DID_WINDOW_DAYS):
             't_stat':   round(r['t_stat'], 4),
             'p_value':  round(r['p_value'], 6),
             'p_value_t': round(r['p_value_t'], 4),
+            'p_value_wild': round(r['p_value_wild'], 4),
+            'p_value_wild_rademacher': round(r['p_value_wild_rademacher'], 4),
             'sig': stars(r['p_value'])
         })
     pooled = fit_pooled(identified) if identified else None
@@ -74,7 +76,8 @@ def main(data_folder=DATA_FOLDER, events_file=EVENTS_FILE, output_folder=OUTPUT_
     if pooled is None:
         print("No event can be estimated.")
         return res_df, pooled
-    print(res_df[['event_date','beta_did','se_did','t_stat','p_value','p_value_t','sig']].to_string(index=False))
+    print(res_df[['event_date','beta_did','se_did','t_stat','p_value','p_value_t',
+                  'p_value_wild','p_value_wild_rademacher','sig']].to_string(index=False))
 
     print("\n" + "=" * 70)
     print("POOLED DiD — All identified escalation events combined")
@@ -84,6 +87,8 @@ def main(data_folder=DATA_FOLDER, events_file=EVENTS_FILE, output_folder=OUTPUT_
     print(f"SE:             {pooled['se_did']:.4f}")
     print(f"t-stat:         {pooled['t_stat']:.4f}")
     print(f"p-value:        {pooled['p_value']:.4f} (normal), {pooled['p_value_t']:.4f} (t, clusters - 1 df)")
+    print(f"Wild bootstrap: {pooled['p_value_wild']:.4f} (Webb), "
+          f"{pooled['p_value_wild_rademacher']:.4f} (Rademacher)")
     print(f"R-squared:      {pooled['r_squared']:.4f}")
 
     os.makedirs(output_folder, exist_ok=True)
