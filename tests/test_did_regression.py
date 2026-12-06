@@ -12,6 +12,7 @@ pytest.importorskip("openpyxl")
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from config import ASSETS, EVENTS_FILE  # noqa: E402
 from did_regression import load_escalations, main  # noqa: E402
+from stats_tests import stars  # noqa: E402
 
 
 def write_prices(folder):
@@ -38,7 +39,11 @@ def test_main_estimates_identified_events_and_saves_table(tmp_path, capsys):
     assert pooled["n_clusters"] == 5
     assert abs(pooled["beta_did"]) < 0.1
     assert "2016-01-01" in capsys.readouterr().out
-    assert len(pd.read_csv(tmp_path / "out" / "did_results.csv")) == 1
+    saved = pd.read_csv(tmp_path / "out" / "did_results.csv", keep_default_na=False)
+    assert len(saved) == 1
+    # stars follow the Webb wild bootstrap p-value, the normal-reference stars sit beside them
+    assert saved.loc[0, "sig"] == stars(saved.loc[0, "p_value_wild"])
+    assert saved.loc[0, "sig_normal"] == stars(saved.loc[0, "p_value"])
 
 
 def test_published_events_file_has_the_thesis_escalations():

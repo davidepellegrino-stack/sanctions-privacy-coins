@@ -1,7 +1,9 @@
 """
 Difference-in-differences on trading volumes.
 log(Volume_i,t) = alpha + beta(Privacy_i x Post_t) + asset FE + date FE + eps
-Standard errors clustered at the asset level.
+Standard errors clustered at the asset level. With 5 clusters the significance
+stars (`sig`) follow the Webb wild cluster bootstrap p-value; `sig_normal`
+keeps the stars from the normal reference for comparison.
 """
 import pandas as pd
 import os, sys
@@ -55,7 +57,8 @@ def run_did(panel, event_dates, window_days=DID_WINDOW_DAYS):
             'p_value_t': round(r['p_value_t'], 4),
             'p_value_wild': round(r['p_value_wild'], 4),
             'p_value_wild_rademacher': round(r['p_value_wild_rademacher'], 4),
-            'sig': stars(r['p_value'])
+            'sig': stars(r['p_value_wild']),
+            'sig_normal': stars(r['p_value'])
         })
     pooled = fit_pooled(identified) if identified else None
     return pd.DataFrame(rows), pooled, skipped
@@ -77,7 +80,7 @@ def main(data_folder=DATA_FOLDER, events_file=EVENTS_FILE, output_folder=OUTPUT_
         print("No event can be estimated.")
         return res_df, pooled
     print(res_df[['event_date','beta_did','se_did','t_stat','p_value','p_value_t',
-                  'p_value_wild','p_value_wild_rademacher','sig']].to_string(index=False))
+                  'p_value_wild','p_value_wild_rademacher','sig','sig_normal']].to_string(index=False))
 
     print("\n" + "=" * 70)
     print("POOLED DiD — All identified escalation events combined")
@@ -89,6 +92,7 @@ def main(data_folder=DATA_FOLDER, events_file=EVENTS_FILE, output_folder=OUTPUT_
     print(f"p-value:        {pooled['p_value']:.4f} (normal), {pooled['p_value_t']:.4f} (t, clusters - 1 df)")
     print(f"Wild bootstrap: {pooled['p_value_wild']:.4f} (Webb), "
           f"{pooled['p_value_wild_rademacher']:.4f} (Rademacher)")
+    print(f"Stars (Webb):   {stars(pooled['p_value_wild']) or 'none'}")
     print(f"R-squared:      {pooled['r_squared']:.4f}")
 
     os.makedirs(output_folder, exist_ok=True)
