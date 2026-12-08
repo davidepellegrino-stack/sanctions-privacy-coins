@@ -1,113 +1,86 @@
 """
-BMP (Boehmer, Musumeci & Poulsen, 1991) and Corrado (1989) rank tests.
-Reads event_study_CARs.csv and computes cross-sectional test statistics.
+BMP (Boehmer, Musumeci & Poulsen, 1991) and Corrado (1989) rank tests
+on escalation events, for every asset and event window.
 """
 import pandas as pd
 import numpy as np
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from config import (EVENTS_FILE, DATA_FOLDER, OUTPUT_FOLDER,
-                    ASSETS, LABELS, ESTIMATION_WINDOW, EVENT_WINDOWS,
-                    TREATMENT, CONTROL)
-
-RESULTS_FILE = os.path.join(OUTPUT_FOLDER, "event_study_CARs.csv")
-
-results_df = pd.read_csv(RESULTS_FILE)
-print(f"Loaded {len(results_df)} event-asset-window combinations\n")
-
-# ── RELOAD PRICE DATA ────────────────────────────────────────────────────
-prices = {}
-for asset, label in zip(ASSETS, LABELS):
-    df = pd.read_csv(os.path.join(DATA_FOLDER, f"{asset}.csv"), parse_dates=['date'])
-    df = df.set_index('date').sort_index()
-    prices[label] = df['log_return']
-returns = pd.DataFrame(prices)
-benchmark_series = returns['BTC']
-
-# ── RELOAD EVENTS ─────────────────────────────────────────────────────────
-events_df = pd.read_excel(EVENTS_FILE, sheet_name="Events Table")
-keep_mask = events_df['Keep in\nSample?'].astype(str).str.contains('KEEP', na=False)
-exclude_mask = events_df['Keep in\nSample?'].astype(str).str.contains('EXCLUDE', na=False)
-caution_mask = events_df['Keep in\nSample?'].astype(str).str.contains('CAUTION', na=False)
-keep_mask = keep_mask & ~exclude_mask & ~caution_mask
-events_df = events_df[keep_mask].copy()
-events_df['Date'] = pd.to_datetime(events_df['Date'])
-events_df = events_df.dropna(subset=['Date'])
-
-def get_ARs(asset_label, event_date, window):
-    """Compute abnormal returns for a single (asset, event, window)."""
-    asset_series = returns[asset_label]
-    est_start = event_date + pd.Timedelta(days=ESTIMATION_WINDOW[0])
-    est_end   = event_date + pd.Timedelta(days=ESTIMATION_WINDOW[1])
-    evt_start = event_date + pd.Timedelta(days=window[0])
-    evt_end   = event_date + pd.Timedelta(days=window[1])
-
-    est_mask = (asset_series.index >= est_start) & (asset_series.index <= est_end)
-    est_asset = asset_series[est_mask].dropna()
-    est_bench = benchmark_series[est_mask].dropna()
-    common_est = est_asset.index.intersection(est_bench.index)
-    if len(common_est) < 60:
-        return None, None
-
-    ea, eb = est_asset[common_est].values, est_bench[common_est].values
-    X = np.column_stack([np.ones(len(eb)), eb])
-    beta_hat, _, _, _ = np.linalg.lstsq(X, ea, rcond=None)
-    alpha, beta = beta_hat[0], beta_hat[1]
-    sigma = np.std(ea - (alpha + beta * eb), ddof=2)
-
-    evt_mask = (asset_series.index >= evt_start) & (asset_series.index <= evt_end)
-    evt_asset = asset_series[evt_mask].dropna()
-    evt_bench = benchmark_series[evt_mask].dropna()
-    common_evt = evt_asset.index.intersection(evt_bench.index)
-    if len(common_evt) == 0:
-        return None, None
-
-    AR = evt_asset[common_evt].values - (alpha + beta * evt_bench[common_evt].values)
-    return AR, sigma
-
+                    EVENT_WINDOWS, TREATMENT, CONTROL)
+from event_study import load_events, load_returns, run_event_study
 from stats_tests import bmp_test, corrado_test, stars
 
-# ── MAIN LOOP ─────────────────────────────────────────────────────────────
-print("Running BMP and Corrado tests...")
-print("=" * 75)
 
-output_rows = []
-esc_events = events_df[events_df['Direction'] == 'Escalation']
+def cross_section(returns, events, asset, window):
+    """BMP and Corrado statistics for one (asset, window) across events.
 
-for asset in TREATMENT + CONTROL:
-    for window in EVENT_WINDOWS:
-        window_str = f"[{window[0]},{window[1]}]"
-        CARs, CARs_std, all_ARs_list = [], [], []
+    Abnormal returns come from the same market model as event_study.py.
+    Events without enough data (or with zero residual variance) are skipped.
+    Returns None if fewer than two events remain.
+    """
+    cars, cars_std, ars = [], [], []
+    for _, event in events.iterrows():
+        res = run_event_study(returns[asset], returns['BTC'], event['Date'], window)
+        if res is None or res['sigma'] == 0:
+            continue
+        cars.append(res['CAR'] * 100)
+        cars_std.append(res['CAR'] / (res['sigma'] * np.sqrt(res['n_evt'])))
+        ars.append(res['AR'])
 
-        for _, event in esc_events.iterrows():
-            AR, sigma = get_ARs(asset, event['Date'], window)
-            if AR is None or sigma == 0: continue
-            car = np.sum(AR)
-            CARs.append(car * 100)
-            CARs_std.append(car / (sigma * np.sqrt(len(AR))))
-            all_ARs_list.append(AR)
+    if len(cars) < 2:
+        return None
 
-        if len(CARs) < 2: continue
+    bmp_t, bmp_p = bmp_test(np.array(cars_std))
+    corrado_z, corrado_p = corrado_test(ars)
+    return {
+        'n': len(cars), 'mean_car': round(np.mean(cars), 4),
+        'bmp_t': bmp_t, 'bmp_p': bmp_p,
+        'corrado_z': corrado_z, 'corrado_p': corrado_p,
+    }
 
-        mean_CAR = round(np.mean(CARs), 4)
-        bmp_t, bmp_p = bmp_test(np.array(CARs_std))
-        corrado_z, corr_p = corrado_test(all_ARs_list)
 
-        print(f"{asset:4s} | {window_str:10s} | N={len(CARs):2d} | "
-              f"Mean CAR={mean_CAR:8.4f}% | "
-              f"BMP t={bmp_t:6.3f}{stars(bmp_p):3s} (p={bmp_p:.3f}) | "
-              f"Corrado z={corrado_z:6.3f}{stars(corr_p):3s} (p={corr_p:.3f})")
+def compute_tests(returns, events_df):
+    """One row per (asset, window), escalation events only."""
+    escalations = events_df[events_df['Direction'] == 'Escalation']
+    rows = []
+    for asset in TREATMENT + CONTROL:
+        for window in EVENT_WINDOWS:
+            s = cross_section(returns, escalations, asset, window)
+            if s is None:
+                continue
+            rows.append({
+                'Asset': asset, 'Group': 'Treatment' if asset in TREATMENT else 'Control',
+                'Window': f"[{window[0]},{window[1]}]", 'N events': s['n'],
+                'Mean CAR (%)': s['mean_car'],
+                'BMP t-stat': s['bmp_t'], 'BMP p-value': s['bmp_p'],
+                'BMP sig': stars(s['bmp_p']),
+                'Corrado z': s['corrado_z'], 'Corrado p': s['corrado_p'],
+                'Corrado sig': stars(s['corrado_p']),
+            })
+    return pd.DataFrame(rows)
 
-        output_rows.append({
-            'Asset': asset, 'Group': 'Treatment' if asset in TREATMENT else 'Control',
-            'Window': window_str, 'N events': len(CARs),
-            'Mean CAR (%)': mean_CAR,
-            'BMP t-stat': bmp_t, 'BMP p-value': bmp_p, 'BMP sig': stars(bmp_p),
-            'Corrado z': corrado_z, 'Corrado p': corr_p, 'Corrado sig': stars(corr_p),
-        })
 
-print("=" * 75)
-out_df = pd.DataFrame(output_rows)
-out_df.to_csv(os.path.join(OUTPUT_FOLDER, "bmp_corrado_results.csv"), index=False)
-print(f"\nSaved to: {OUTPUT_FOLDER}/bmp_corrado_results.csv")
-print("\n*** = p<0.01  ** = p<0.05  * = p<0.10")
+def main(data_folder=DATA_FOLDER, events_file=EVENTS_FILE, output_folder=OUTPUT_FOLDER):
+    returns = load_returns(data_folder)
+    events_df = load_events(events_file)
+
+    print("Running BMP and Corrado tests...")
+    print("=" * 75)
+    out_df = compute_tests(returns, events_df)
+    for _, r in out_df.iterrows():
+        print(f"{r['Asset']:4s} | {r['Window']:10s} | N={r['N events']:2d} | "
+              f"Mean CAR={r['Mean CAR (%)']:8.4f}% | "
+              f"BMP t={r['BMP t-stat']:6.3f}{r['BMP sig']:3s} (p={r['BMP p-value']:.3f}) | "
+              f"Corrado z={r['Corrado z']:6.3f}{r['Corrado sig']:3s} (p={r['Corrado p']:.3f})")
+    print("=" * 75)
+
+    os.makedirs(output_folder, exist_ok=True)
+    out_df.to_csv(os.path.join(output_folder, "bmp_corrado_results.csv"), index=False)
+    print(f"\nSaved to: {output_folder}/bmp_corrado_results.csv")
+    print("\n*** = p<0.01  ** = p<0.05  * = p<0.10")
+    return out_df
+
+
+if __name__ == "__main__":
+    main()
