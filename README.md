@@ -58,7 +58,7 @@ The XMR [-5,+30] estimate is not reproduced: the scripts give a mean CAR of -2.1
 │   ├── wild_bootstrap.py       # Wild cluster bootstrap-t (few clusters)
 │   ├── did_regression.py       # DiD on volumes (event-level + pooled)
 │   └── robustness.py           # Placebo, sample split, severity checks
-├── tests/                      # Tests for the test statistics, data loader, bootstrap, event study, significance tests and DiD pipeline
+├── tests/                      # Tests for the test statistics, data loader, bootstrap, descriptive tables, event study, significance tests, robustness and DiD pipeline
 ├── outputs/                    # Generated tables (CSV)
 ├── requirements.txt
 └── README.md
