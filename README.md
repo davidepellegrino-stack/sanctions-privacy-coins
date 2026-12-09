@@ -54,6 +54,7 @@ The XMR [-5,+30] estimate is not reproduced: the scripts give a mean CAR of -2.1
 │   ├── event_study.py          # Market model + CAR computation
 │   ├── stats_tests.py          # BMP, Corrado and significance stars (shared)
 │   ├── bmp_corrado_tests.py    # BMP and Corrado significance tests
+│   ├── caar.py                 # CAAR paths with cross-sectional 95% bands (escalation events)
 │   ├── did_model.py            # DiD sample construction and estimation
 │   ├── wild_bootstrap.py       # Wild cluster bootstrap-t (few clusters)
 │   ├── did_regression.py       # DiD on volumes (event-level + pooled)
@@ -63,6 +64,10 @@ The XMR [-5,+30] estimate is not reproduced: the scripts give a mean CAR of -2.1
 ├── requirements.txt
 └── README.md
 ```
+
+### CAAR plot
+
+`src/caar.py` averages the market-model abnormal returns of each group per event and day, cumulates them from day -5 and averages across escalation events; the band is a cross-sectional t interval (mean +/- t(0.975, N-1) x s / sqrt(N)). Only events with a complete [-5, +30] window enter, so N differs by group: 25 events for the privacy coins (returns start in November 2017) and 31 for the controls. On the data of 9 December 2026 the privacy-coin CAAR at day +30 is -0.01% (band -9.96% to +9.94%) and the control CAAR +0.43% (band -2.17% to +3.02%): the bands contain zero throughout. The band treats events as independent, which clustered announcements (EU packages close together) may not satisfy.
 
 ## Usage
 
@@ -79,6 +84,7 @@ python src/descriptive_stats_split.py
 # 3. Event study
 python src/event_study.py
 python src/bmp_corrado_tests.py
+python src/caar.py   # CAAR plot with 95% bands -> outputs/figures/caar_escalation.png
 
 # 4. Difference-in-differences
 python src/did_regression.py

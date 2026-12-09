@@ -77,7 +77,7 @@ def run_event_study(asset_returns, benchmark_returns, event_date, window):
     CAR = np.sum(AR)
 
     return {
-        'CAR': CAR, 'AR': AR,
+        'CAR': CAR, 'AR': AR, 'dates': common_evt,
         'alpha': alpha, 'beta': beta, 'sigma': sigma,
         'n_est': len(common_est), 'n_evt': len(common_evt),
     }
