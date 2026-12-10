@@ -58,7 +58,8 @@ The XMR [-5,+30] estimate is not reproduced: the scripts give a mean CAR of -2.1
 │   ├── did_model.py            # DiD sample construction and estimation
 │   ├── wild_bootstrap.py       # Wild cluster bootstrap-t (few clusters)
 │   ├── did_regression.py       # DiD on volumes (event-level + pooled)
-│   └── robustness.py           # Placebo, sample split, severity checks
+│   ├── robustness.py           # Placebo, sample split, severity checks
+│   └── run_all.py              # Runs every step above in order (optionally after the download)
 ├── tests/                      # Tests for the test statistics, data loader, bootstrap, descriptive tables, event study, significance tests, robustness and DiD pipeline
 ├── outputs/                    # Generated tables (CSV)
 ├── requirements.txt
@@ -74,6 +75,10 @@ The XMR [-5,+30] estimate is not reproduced: the scripts give a mean CAR of -2.1
 ```bash
 pip install -r requirements.txt
 
+# Everything in one command (download, then every table and the CAAR figure):
+python src/run_all.py             # add --no-fetch to reuse the CSVs already in data/
+
+# Or step by step:
 # 1. Fetch price data
 python src/fetch_data.py
 
