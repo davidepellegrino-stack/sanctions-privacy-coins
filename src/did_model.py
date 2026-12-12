@@ -1,13 +1,14 @@
 """
 Difference-in-differences on log volume: sample construction and estimation.
 Standard errors are clustered by asset; with only 5 clusters, wild cluster
-bootstrap p-values are computed as well.
+bootstrap and randomisation inference p-values are computed as well.
 """
 import numpy as np
 import pandas as pd
 import statsmodels.formula.api as smf
 from scipy import stats
 
+from randomization_inference import randomization_pvalue
 from wild_bootstrap import wild_cluster_pvalue
 
 # Terms already spanned by the fixed effects are left out: `privacy` by the asset
@@ -36,9 +37,32 @@ def is_identified(sub):
     return len(periods) == 2 and bool((periods == 2).all())
 
 
-def _fit(formula, data):
-    model = smf.ols(formula, data=data).fit(
+def _ols(formula, data):
+    return smf.ols(formula, data=data).fit(
         cov_type='cluster', cov_kwds={'groups': data['asset']})
+
+
+def _randomization(formula, data):
+    """Refit under every assignment of treatment to assets; rank |t| and |beta|."""
+    fits = {}
+
+    def fit(treated):
+        key = frozenset(treated)
+        if key not in fits:
+            did = data['asset'].isin(treated).astype(int) * data['post']
+            fits[key] = _ols(formula, data.assign(did=did))
+        return fits[key]
+
+    actual = set(data.loc[data['privacy'] == 1, 'asset'])
+    p_t, n = randomization_pvalue(data['asset'], actual,
+                                  lambda a: fit(a).tvalues['did'])
+    p_beta, _ = randomization_pvalue(data['asset'], actual,
+                                     lambda a: fit(a).params['did'])
+    return {'p_value_ri': p_t, 'p_value_ri_beta': p_beta, 'n_assignments': n}
+
+
+def _fit(formula, data):
+    model = _ols(formula, data)
     t = float(model.tvalues['did'])
     n_clusters = data['asset'].nunique()
     # Wild cluster bootstrap on the same design matrix statsmodels used.
@@ -58,6 +82,7 @@ def _fit(formula, data):
         'p_value_wild': wild['webb'],
         'p_value_wild_rademacher': wild['rademacher'],
         'r_squared': float(model.rsquared),
+        **_randomization(formula, data),
     }
 
 

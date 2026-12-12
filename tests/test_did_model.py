@@ -63,3 +63,9 @@ def test_fits_report_wild_cluster_bootstrap_p_values():
     r = fit_event(event_panel(make_panel(), EVENT, 60))
     assert 0 <= r["p_value_wild"] < 0.1
     assert r["p_value_wild_rademacher"] >= 2 / 32
+
+
+def test_randomisation_inference_ranks_the_true_assignment_first():
+    r = fit_event(event_panel(make_panel(), EVENT, 60))
+    assert r["n_assignments"] == 10
+    assert r["p_value_ri"] == r["p_value_ri_beta"] == pytest.approx(0.1)

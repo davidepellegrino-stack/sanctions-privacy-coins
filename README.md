@@ -22,6 +22,7 @@ Privacy coins (Monero, Zcash, Dash) offer protocol-level transaction anonymity. 
 - `log(Volume_i,t) = α + β(Privacy × Post) + asset FE + date FE + ε`
 - Window: ±180 calendar days per event; events without pre- and post-event data for both groups are skipped
 - Standard errors clustered at the asset level. With only 5 clusters, p-values are also reported against t(4) and from a wild cluster bootstrap-t with the null imposed (Cameron, Gelbach & Miller, 2008), enumerating every weight vector: Webb six-point (7,776) and Rademacher (32)
+- Randomisation inference (MacKinnon & Webb, 2020): treatment is re-assigned to every set of 3 of the 5 assets (10 assignments) and the model refitted; the p-value is the share of assignments with |t| (or |β|) at least as large as the actual one, so it cannot be below 0.1
 
 ### Robustness
 - Ethereum placebo test
@@ -31,12 +32,12 @@ Privacy coins (Monero, Zcash, Dash) offer protocol-level transaction anonymity. 
 ## Key Findings
 
 1. **No significant abnormal returns.** Largest estimate: XMR at -4.01% over [-5,+30], BMP t = -1.55, p = 0.134.
-2. **Privacy coin volumes fall after major sanctions.** DiD: EU 6th package β = -1.00 (SE 0.23); NK UNSC failure β = -1.03 (SE 0.25). Both have p < 0.001 with a normal reference, p ≈ 0.01 with t(4) and p ≈ 0.03 with the Webb wild cluster bootstrap. Pooled over the 25 estimable events: β = -0.29, wild bootstrap p = 0.023.
+2. **Privacy coin volumes fall after major sanctions.** DiD: EU 6th package β = -1.00 (SE 0.23); NK UNSC failure β = -1.03 (SE 0.25). Both have p < 0.001 with a normal reference, p ≈ 0.01 with t(4) and p ≈ 0.03 with the Webb wild cluster bootstrap. Pooled over the 25 estimable events: β = -0.29, wild bootstrap p = 0.023. Under randomisation inference the two headline events and the pooled estimate have p = 0.10: the actual assignment is the most extreme of the 10 possible, which is evidence at the 10% level only.
 3. **Substitution hypothesis.** Evasion demand flows to stablecoins (~84% of illicit crypto by 2025), not privacy coins.
 
 ## Reproduction Status
 
-Checked on 4 December 2026 with freshly downloaded Yahoo Finance data. The two DiD coefficients above are reproduced with finite clustered standard errors: the earlier specification also included the `privacy` and `post` main effects, which the asset and date fixed effects already absorb. 25 of the 32 escalation events can be estimated; the other 7 (2014 to September 2017) lack pre- and post-event data for both groups. With only 5 clusters, clustered inference is fragile: under Rademacher weights the two headline events and the pooled estimate have p = 0.0625, the smallest value 32 weight vectors allow. With 3 treated and 2 control assets the wild bootstrap is itself only approximate (MacKinnon & Webb, 2018), so read all p-values with caution. The significance stars in `did_results.csv` follow the Webb wild bootstrap p-value (`sig`); the stars from the normal reference are kept in `sig_normal`.
+Checked on 4 December 2026 with freshly downloaded Yahoo Finance data. The two DiD coefficients above are reproduced with finite clustered standard errors: the earlier specification also included the `privacy` and `post` main effects, which the asset and date fixed effects already absorb. 25 of the 32 escalation events can be estimated; the other 7 (2014 to September 2017) lack pre- and post-event data for both groups. With only 5 clusters, clustered inference is fragile: under Rademacher weights the two headline events and the pooled estimate have p = 0.0625, the smallest value 32 weight vectors allow. With 3 treated and 2 control assets the wild bootstrap is itself only approximate (MacKinnon & Webb, 2018), so read all p-values with caution. Randomisation inference (`p_value_ri`, `p_value_ri_beta`, checked 12 December 2026) does not rely on the bootstrap, but assumes the assets are exchangeable under the null. The significance stars in `did_results.csv` follow the Webb wild bootstrap p-value (`sig`); the stars from the normal reference are kept in `sig_normal`.
 
 The XMR [-5,+30] estimate is not reproduced: the scripts give a mean CAR of -2.14% (BMP t = -0.95, p = 0.35, N = 25). This is an open item.
 
@@ -57,10 +58,11 @@ The XMR [-5,+30] estimate is not reproduced: the scripts give a mean CAR of -2.1
 │   ├── caar.py                 # CAAR paths with cross-sectional 95% bands (escalation events)
 │   ├── did_model.py            # DiD sample construction and estimation
 │   ├── wild_bootstrap.py       # Wild cluster bootstrap-t (few clusters)
+│   ├── randomization_inference.py  # Exact p-value over all treatment assignments
 │   ├── did_regression.py       # DiD on volumes (event-level + pooled)
 │   ├── robustness.py           # Placebo, sample split, severity checks
 │   └── run_all.py              # Runs every step above in order (optionally after the download)
-├── tests/                      # Tests for the test statistics, data loader, bootstrap, descriptive tables, event study, significance tests, robustness and DiD pipeline
+├── tests/                      # Tests for the test statistics, data loader, bootstrap, descriptive tables, event study, randomisation inference, significance tests, robustness and DiD pipeline
 ├── outputs/                    # Generated tables (CSV)
 ├── requirements.txt
 └── README.md
