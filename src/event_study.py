@@ -78,6 +78,7 @@ def run_event_study(asset_returns, benchmark_returns, event_date, window):
 
     return {
         'CAR': CAR, 'AR': AR, 'dates': common_evt,
+        'AR_est': residuals, 'est_dates': common_est,
         'alpha': alpha, 'beta': beta, 'sigma': sigma,
         'n_est': len(common_est), 'n_evt': len(common_evt),
     }

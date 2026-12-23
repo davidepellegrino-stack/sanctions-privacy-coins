@@ -16,7 +16,7 @@ Privacy coins (Monero, Zcash, Dash) offer protocol-level transaction anonymity. 
 - Market model: `R_i,t = α + β R_BTC,t + ε`
 - Estimation window: [-200, -20] trading days
 - Event windows: [-1,+1], [-5,+5], [-5,+30]
-- Inference: BMP test (Boehmer, Musumeci & Poulsen, 1991) and Corrado rank test (1989)
+- Inference: BMP test (Boehmer, Musumeci & Poulsen, 1991) and Corrado rank test (1989), with ranks over the estimation and event windows together and the multi-day version of Cowan (1992)
 
 ### Difference-in-Differences on Volumes
 - `log(Volume_i,t) = α + β(Privacy × Post) + asset FE + date FE + ε`
@@ -31,7 +31,7 @@ Privacy coins (Monero, Zcash, Dash) offer protocol-level transaction anonymity. 
 
 ## Key Findings
 
-1. **No significant abnormal returns.** None of the nine estimates (three privacy coins, three windows) differs from zero: the smallest BMP p-value is 0.35. The largest in absolute value is XMR over [-5,+30], with a mean CAR of -2.14% (BMP t = -0.95, N = 25 events).
+1. **No significant abnormal returns.** None of the nine estimates (three privacy coins, three windows) differs from zero: the smallest BMP p-value is 0.35. The largest in absolute value is XMR over [-5,+30], with a mean CAR of -2.14% (BMP t = -0.95, N = 25 events). The Corrado rank test agrees: its smallest p-value is also 0.35 (XMR over [-5,+5], z = 0.94).
 
    | Mean CAR (BMP p-value) | [-1,+1] | [-5,+5] | [-5,+30] |
    |---|---|---|---|
@@ -47,6 +47,8 @@ Privacy coins (Monero, Zcash, Dash) offer protocol-level transaction anonymity. 
 Checked on 4 December 2026 with freshly downloaded Yahoo Finance data. The two DiD coefficients above are reproduced with finite clustered standard errors: the earlier specification also included the `privacy` and `post` main effects, which the asset and date fixed effects already absorb. 25 of the 32 escalation events can be estimated; the other 7 (2014 to September 2017) lack pre- and post-event data for both groups. With only 5 clusters, clustered inference is fragile: under Rademacher weights the two headline events and the pooled estimate have p = 0.0625, the smallest value 32 weight vectors allow. With 3 treated and 2 control assets the wild bootstrap is itself only approximate (MacKinnon & Webb, 2018), so read all p-values with caution. Randomisation inference (`p_value_ri`, `p_value_ri_beta`, checked 12 December 2026) does not rely on the bootstrap, but assumes the assets are exchangeable under the null. The significance stars in `did_results.csv` follow the Webb wild bootstrap p-value (`sig`); the stars from the normal reference are kept in `sig_normal`.
 
 The event study was run again on 23 December 2026 with a new download and gives the table above. The written thesis reports a larger XMR estimate for [-5,+30]: -4.01%, BMP t = -1.55, p = 0.134. These scripts do not reproduce that figure, so this README reports the value they give. The conclusion is the same in both: no significant abnormal return. In `bmp_corrado_results.csv` Bitcoin is its own benchmark, so its abnormal returns are zero by construction and its test statistics have no meaning.
+
+**Correction to the Corrado test (23 December 2026).** Until this date `corrado_test` divided the mean rank by the square root of the number of events instead of multiplying, which made every z-statistic N times too small. It also ranked returns inside the event window only and tested the last day of the window. The written thesis uses that version (for example z = 0.020, p = 0.984 for XMR over [-5,+30]), so its Corrado figures should not be used. The corrected test gives z = 0.11, p = 0.91 for the same case, and no estimate in the main table or in the robustness checks is significant at 10%. The conclusion of the thesis does not change. A unit test now checks that the statistic is standard normal when there is no effect.
 
 ## Repository Structure
 

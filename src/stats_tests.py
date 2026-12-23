@@ -22,28 +22,36 @@ def bmp_test(CARs_std):
     return round(t_stat, 4), round(p_val, 4)
 
 
-def corrado_test(all_ARs_list):
-    """Corrado (1989) non-parametric rank test.
+def corrado_test(ar_paths, window):
+    """Corrado rank test on the mean abnormal return over an event window.
 
-    Each element is one event's abnormal returns with the event-day AR last.
+    Each element is one event's abnormal returns as a Series indexed by day
+    relative to the event, covering the estimation window and the event window.
+    Every return is ranked within its own event over both windows together and
+    scaled to U = rank / (T + 1) - 1/2 (Corrado & Zivney, 1992, which allows T
+    to differ across events). With k_t = sum_i U_it / sqrt(N_t) and S the root
+    mean square of k_t over all days,
+
+        z = sum of k_t over the event window / (S * sqrt(days in the window))
+
+    which is Corrado (1989) for one day and Cowan (1992) for longer windows.
     Empty or None elements are skipped. Returns (z statistic, two-sided
-    p-value) rounded to 4 decimals, or (nan, nan) with fewer than two events
-    or zero rank variance.
+    p-value) rounded to 4 decimals, or (nan, nan) with fewer than two events,
+    no day in the window or zero rank variance.
     """
-    ranks_list = []
-    for ARs in all_ARs_list:
-        if ARs is None or len(ARs) == 0:
-            continue
-        r = stats.rankdata(ARs)
-        ranks_list.append(r - (len(r) + 1) / 2)
-    if len(ranks_list) < 2:
+    paths = [p for p in ar_paths if p is not None and len(p)]
+    if len(paths) < 2:
         return np.nan, np.nan
-    event_ranks = np.array([r[-1] for r in ranks_list])
-    sigma_K = np.sqrt(np.mean([np.var(r, ddof=1) for r in ranks_list]))
-    if sigma_K == 0:
+    scaled = pd.concat(
+        [pd.Series(stats.rankdata(p) / (len(p) + 1) - 0.5, index=p.index) for p in paths],
+        axis=1)
+    k = scaled.sum(axis=1) / np.sqrt(scaled.count(axis=1))
+    s = np.sqrt(np.mean(k ** 2))
+    in_window = k[(k.index >= window[0]) & (k.index <= window[1])]
+    if len(in_window) == 0 or np.isclose(s, 0):
         return np.nan, np.nan
-    z_stat = (np.mean(event_ranks) / sigma_K) / np.sqrt(len(event_ranks))
-    p_val = 2 * (1 - stats.norm.cdf(abs(z_stat)))
+    z_stat = in_window.sum() / (s * np.sqrt(len(in_window)))
+    p_val = 2 * stats.norm.sf(abs(z_stat))
     return round(z_stat, 4), round(p_val, 4)
 
 

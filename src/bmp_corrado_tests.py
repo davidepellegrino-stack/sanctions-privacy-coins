@@ -12,6 +12,12 @@ from event_study import load_events, load_returns, run_event_study
 from stats_tests import bmp_test, corrado_test, stars
 
 
+def abnormal_path(res, event_date):
+    """Abnormal returns of both windows, indexed by day relative to the event."""
+    days = (res['est_dates'].append(res['dates']) - event_date).days
+    return pd.Series(np.concatenate([res['AR_est'], res['AR']]), index=days)
+
+
 def cross_section(returns, events, asset, window):
     """BMP and Corrado statistics for one (asset, window) across events.
 
@@ -19,20 +25,20 @@ def cross_section(returns, events, asset, window):
     Events without enough data (or with zero residual variance) are skipped.
     Returns None if fewer than two events remain.
     """
-    cars, cars_std, ars = [], [], []
+    cars, cars_std, paths = [], [], []
     for _, event in events.iterrows():
         res = run_event_study(returns[asset], returns['BTC'], event['Date'], window)
         if res is None or res['sigma'] == 0:
             continue
         cars.append(res['CAR'] * 100)
         cars_std.append(res['CAR'] / (res['sigma'] * np.sqrt(res['n_evt'])))
-        ars.append(res['AR'])
+        paths.append(abnormal_path(res, event['Date']))
 
     if len(cars) < 2:
         return None
 
     bmp_t, bmp_p = bmp_test(np.array(cars_std))
-    corrado_z, corrado_p = corrado_test(ars)
+    corrado_z, corrado_p = corrado_test(paths, window)
     return {
         'n': len(cars), 'mean_car': round(np.mean(cars), 4),
         'bmp_t': bmp_t, 'bmp_p': bmp_p,

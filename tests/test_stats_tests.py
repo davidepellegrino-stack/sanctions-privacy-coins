@@ -4,6 +4,7 @@ import os
 import sys
 
 import numpy as np
+import pandas as pd
 import pytest
 from scipy import stats
 
@@ -36,34 +37,59 @@ def test_bmp_zero_mean_gives_p_one():
     assert t == 0.0 and p == 1.0
 
 
-def test_corrado_both_events_rank_highest():
-    # centred ranks of 3 returns are (-1, 0, 1); event day ranked top in both
-    # events -> mean event rank 1, sigma_K 1, z = 1 / sqrt(2)
-    z, p = corrado_test([[0.1, 0.2, 0.3], [-0.5, 0.0, 0.4]])
-    assert z == pytest.approx(round(1 / math.sqrt(2), 4))
-    assert p == pytest.approx(round(2 * stats.norm.sf(1 / math.sqrt(2)), 4))
+def path(est, evt):
+    """Abnormal returns on days -len(est)-19 ... -20, then on days 0, 1, ..."""
+    days = list(range(-19 - len(est), -19)) + list(range(len(evt)))
+    return pd.Series(list(est) + list(evt), index=days)
 
 
-def test_corrado_opposite_event_ranks_cancel():
-    z, p = corrado_test([[0.1, 0.2, 0.3], [0.3, 0.2, 0.1]])
-    assert z == 0.0 and p == 1.0
+def test_corrado_matches_hand_calculation():
+    # ranks 1, 2, 3 of 3 -> U = (-1/4, 0, 1/4) in both events, so
+    # k = sqrt(2) * U, S^2 = (1/8 + 0 + 1/8) / 3 and z = (sqrt(2)/4) / S = sqrt(3/2)
+    z, p = corrado_test([path([0.1, 0.2], [0.3]), path([-0.5, 0.0], [0.4])], (0, 0))
+    assert z == pytest.approx(math.sqrt(1.5), abs=1e-4)
+    assert p == pytest.approx(2 * stats.norm.sf(math.sqrt(1.5)), abs=1e-4)
+
+
+def test_corrado_changes_sign_with_the_returns():
+    rng = np.random.default_rng(1)
+    paths = [path(rng.normal(size=60), rng.normal(size=3)) for _ in range(5)]
+    z, p = corrado_test(paths, (0, 2))
+    z_neg, p_neg = corrado_test([-x for x in paths], (0, 2))
+    assert z == pytest.approx(-z_neg) and p == pytest.approx(p_neg)
+
+
+def test_corrado_statistic_is_standard_normal_under_the_null():
+    # the check the first version failed: its z had a standard deviation of 1/N
+    rng = np.random.default_rng(0)
+    z = [corrado_test([path(rng.standard_t(3, size=100), rng.standard_t(3, size=11))
+                       for _ in range(10)], (0, 10))[0] for _ in range(400)]
+    assert np.mean(z) == pytest.approx(0, abs=0.15)
+    assert np.std(z) == pytest.approx(1, abs=0.1)
+    assert np.mean(np.abs(z) > 1.96) < 0.08
+
+
+def test_corrado_finds_a_shift_and_grows_with_the_number_of_events():
+    rng = np.random.default_rng(2)
+    paths = [path(rng.normal(size=100), rng.normal(1.0, 1.0, size=3)) for _ in range(40)]
+    few, _ = corrado_test(paths[:10], (0, 2))
+    many, p = corrado_test(paths, (0, 2))
+    assert many > few > 0 and p < 0.01
 
 
 def test_corrado_skips_empty_and_none_events():
-    base = corrado_test([[0.1, 0.2, 0.3], [-0.5, 0.0, 0.4]])
-    assert corrado_test([None, [0.1, 0.2, 0.3], [], [-0.5, 0.0, 0.4]]) == base
+    a, b = path([0.1, 0.2], [0.3]), path([-0.5, 0.0], [0.4])
+    empty = pd.Series(dtype=float)
+    assert corrado_test([None, a, empty, b], (0, 0)) == corrado_test([a, b], (0, 0))
 
 
-def test_corrado_needs_two_usable_events():
-    for x in ([], [[0.1, 0.2]], [None, [0.1, 0.2, 0.3]]):
-        z, p = corrado_test(x)
+def test_corrado_undefined_cases():
+    a = path([0.1, 0.2], [0.3])
+    flat = path([0.0, 0.0], [0.0])
+    for paths, window in (([], (0, 0)), ([a], (0, 0)), ([None, a], (0, 0)),
+                          ([flat, flat], (0, 0)), ([a, a], (5, 6))):
+        z, p = corrado_test(paths, window)
         assert np.isnan(z) and np.isnan(p)
-
-
-def test_corrado_constant_returns_have_no_rank_variance():
-    # all tied -> equal ranks -> zero variance -> undefined statistic
-    z, p = corrado_test([[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]])
-    assert np.isnan(z) and np.isnan(p)
 
 
 @pytest.mark.parametrize(

@@ -39,6 +39,11 @@ def test_planted_jump_is_found_by_bmp():
     assert s["bmp_t"] > 3 and s["bmp_p"] < 0.05
 
 
+def test_planted_jump_is_found_by_corrado_on_the_event_day():
+    s = cross_section(make_returns(), events_frame(), "XMR", (0, 0))
+    assert s["corrado_z"] > 2 and s["corrado_p"] < 0.05
+
+
 def test_fewer_than_two_usable_events_returns_none():
     assert cross_section(make_returns(), events_frame().iloc[:1], "XMR", (-1, 1)) is None
 
