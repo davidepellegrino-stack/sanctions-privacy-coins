@@ -27,11 +27,18 @@ Privacy coins (Monero, Zcash, Dash) offer protocol-level transaction anonymity. 
 ### Robustness
 - Ethereum placebo test
 - Pre/post Monero delisting sample split (Feb 2024)
-- Severity-3 subsample (14 largest events)
+- Severity-3 subsample (18 escalation events, 14 of them with price data)
 
 ## Key Findings
 
-1. **No significant abnormal returns.** Largest estimate: XMR at -4.01% over [-5,+30], BMP t = -1.55, p = 0.134.
+1. **No significant abnormal returns.** None of the nine estimates (three privacy coins, three windows) differs from zero: the smallest BMP p-value is 0.35. The largest in absolute value is XMR over [-5,+30], with a mean CAR of -2.14% (BMP t = -0.95, N = 25 events).
+
+   | Mean CAR (BMP p-value) | [-1,+1] | [-5,+5] | [-5,+30] |
+   |---|---|---|---|
+   | XMR | -0.78% (0.36) | +0.11% (0.85) | -2.14% (0.35) |
+   | ZEC | +0.16% (0.91) | +0.01% (0.74) | +0.38% (0.96) |
+   | DASH | +0.00% (0.57) | +1.43% (0.56) | +1.74% (0.55) |
+
 2. **Privacy coin volumes fall after major sanctions.** DiD: EU 6th package β = -1.00 (SE 0.23); NK UNSC failure β = -1.03 (SE 0.25). Both have p < 0.001 with a normal reference, p ≈ 0.01 with t(4) and p ≈ 0.03 with the Webb wild cluster bootstrap. Pooled over the 25 estimable events: β = -0.29, wild bootstrap p = 0.023. Under randomisation inference the two headline events and the pooled estimate have p = 0.10: the actual assignment is the most extreme of the 10 possible, which is evidence at the 10% level only.
 3. **Substitution hypothesis.** Evasion demand flows to stablecoins (~84% of illicit crypto by 2025), not privacy coins.
 
@@ -39,7 +46,7 @@ Privacy coins (Monero, Zcash, Dash) offer protocol-level transaction anonymity. 
 
 Checked on 4 December 2026 with freshly downloaded Yahoo Finance data. The two DiD coefficients above are reproduced with finite clustered standard errors: the earlier specification also included the `privacy` and `post` main effects, which the asset and date fixed effects already absorb. 25 of the 32 escalation events can be estimated; the other 7 (2014 to September 2017) lack pre- and post-event data for both groups. With only 5 clusters, clustered inference is fragile: under Rademacher weights the two headline events and the pooled estimate have p = 0.0625, the smallest value 32 weight vectors allow. With 3 treated and 2 control assets the wild bootstrap is itself only approximate (MacKinnon & Webb, 2018), so read all p-values with caution. Randomisation inference (`p_value_ri`, `p_value_ri_beta`, checked 12 December 2026) does not rely on the bootstrap, but assumes the assets are exchangeable under the null. The significance stars in `did_results.csv` follow the Webb wild bootstrap p-value (`sig`); the stars from the normal reference are kept in `sig_normal`.
 
-The XMR [-5,+30] estimate is not reproduced: the scripts give a mean CAR of -2.14% (BMP t = -0.95, p = 0.35, N = 25). This is an open item.
+The event study was run again on 23 December 2026 with a new download and gives the table above. The written thesis reports a larger XMR estimate for [-5,+30]: -4.01%, BMP t = -1.55, p = 0.134. These scripts do not reproduce that figure, so this README reports the value they give. The conclusion is the same in both: no significant abnormal return. In `bmp_corrado_results.csv` Bitcoin is its own benchmark, so its abnormal returns are zero by construction and its test statistics have no meaning.
 
 ## Repository Structure
 
