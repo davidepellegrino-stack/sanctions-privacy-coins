@@ -6,6 +6,8 @@
 
 **Do major economic sanctions announcements generate abnormal returns or abnormal trading volumes in privacy-focused cryptocurrencies?**
 
+**The main results with charts, in two minutes: [davide-pellegrino.github.io/sanctions-privacy-coins](https://davide-pellegrino.github.io/sanctions-privacy-coins/)**
+
 M1 thesis in Financial Economics, Université Paris 1 Panthéon-Sorbonne. Supervised by Prof. Olena Havrylchyk.
 
 ## Research Design
