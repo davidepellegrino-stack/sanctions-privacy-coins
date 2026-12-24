@@ -8,7 +8,7 @@
 
 **The main results with charts, in two minutes: [davide-pellegrino.github.io/sanctions-privacy-coins](https://davide-pellegrino.github.io/sanctions-privacy-coins/)**
 
-M1 thesis in Financial Economics, Université Paris 1 Panthéon-Sorbonne. Supervised by Prof. Olena Havrylchyk.
+M1 thesis, Université Paris 1 Panthéon-Sorbonne. Supervised by Prof. Olena Havrylchyk.
 
 ## Research Design
 
@@ -42,7 +42,7 @@ Privacy coins (Monero, Zcash, Dash) offer protocol-level transaction anonymity. 
    | DASH | +0.00% (0.57) | +1.43% (0.56) | +1.74% (0.55) |
 
 2. **Privacy coin volumes fall after major sanctions.** DiD: EU 6th package β = -1.00 (SE 0.23); NK UNSC failure β = -1.03 (SE 0.25). Both have p < 0.001 with a normal reference, p ≈ 0.01 with t(4) and p ≈ 0.03 with the Webb wild cluster bootstrap. Pooled over the 25 estimable events: β = -0.29, wild bootstrap p = 0.023. Under randomisation inference the two headline events and the pooled estimate have p = 0.10: the actual assignment is the most extreme of the 10 possible, which is evidence at the 10% level only.
-3. **Substitution hypothesis.** Evasion demand flows to stablecoins (~84% of illicit crypto by 2025), not privacy coins.
+3. **A possible reading, not tested here.** Evasion demand may have gone to stablecoins instead, which made up [84% of illicit crypto volume in 2025](https://www.helpnetsecurity.com/2026/01/12/nation-state-crypto-crime-activity/) according to Chainalysis. This study has no data on who trades, so it cannot confirm it.
 
 ## Reproduction Status
 
